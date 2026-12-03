@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money Divided</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #ffffff; --text: #1d2330; --muted: #6b7385;
+    --line: #e3e6ee; --accent: #4f6bed; --accent-ink: #ffffff;
+    --pos: #12805c; --neg: #c2410c; --danger: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12141a; --card: #1b1e27; --text: #e8eaf0; --muted: #9aa1b2;
+      --line: #2b2f3b; --accent: #7b91ff; --accent-ink: #0d0f14;
+      --pos: #4ade9a; --neg: #fb923c; --danger: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  input, select, button { font: inherit; color: inherit; }
+  input[type=text], input[type=number], select {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; min-width: 0;
+  }
+  button {
+    background: var(--accent); color: var(--accent-ink); border: 0;
+    border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600;
+  }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.x { background: transparent; color: var(--muted); padding: 0 4px; font-weight: 400; }
+  button.x:hover { color: var(--danger); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > input[type=text] { flex: 1 1 160px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--bg);
+  }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+  .grid .field { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); }
+  .grid .full { grid-column: 1 / -1; }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text); font-size: .95rem; }
+  .checks label { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
+  .linkbtns { display: flex; gap: 12px; font-size: .85rem; }
+  .linkbtns a { color: var(--accent); cursor: pointer; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li {
+    display: flex; justify-content: space-between; gap: 10px; align-items: flex-start;
+    padding: 10px 0; border-top: 1px solid var(--line);
+  }
+  ul.list li:first-child { border-top: 0; }
+  .muted { color: var(--muted); font-size: .85rem; }
+  .amt { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); }
+  .settle { font-size: 1.05rem; }
+  .settle b { font-weight: 700; }
+  .empty { color: var(--muted); font-style: italic; }
+  .err { color: var(--danger); font-size: .9rem; min-height: 1.2em; margin: 8px 0 0; }
+  .note { font-size: .85rem; color: var(--muted); margin-top: 10px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Money Divided</h1>
+  <p class="sub">Add who paid for what, and get the fewest payments needed to settle up.</p>
+
+  <section>
+    <h2>1. People</h2>
+    <div class="row">
+      <input type="text" id="personName" placeholder="Name (or several, separated by commas)">
+      <button id="addPerson">Add</button>
+    </div>
+    <div class="chips" id="people"></div>
+  </section>
+
+  <section>
+    <h2>2. Add an expense</h2>
+    <div class="grid">
+      <label class="full">What for
+        <input type="text" id="expDesc" placeholder="e.g. Dinner, Cab, Hotel">
+      </label>
+      <label>Amount
+        <input type="number" id="expAmt" min="0" step="0.01" placeholder="0.00" inputmode="decimal">
+      </label>
+      <label>Paid by
+        <select id="expPayer"></select>
+      </label>
+      <div class="full field">
+        <span class="row" style="justify-content:space-between">
+          <span>Split equally between</span>
+          <span class="linkbtns"><a id="selAll">All</a><a id="selNone">None</a></span>
+        </span>
+        <div class="checks" id="expSplit"></div>
+      </div>
+    </div>
+    <p class="err" id="expErr"></p>
+    <button id="addExpense">Add expense</button>
+  </section>
+
+  <section>
+    <h2>3. Who pays whom</h2>
+    <ul class="list" id="settlements"></ul>
+  </section>
+
+  <section>
+    <h2>Balances</h2>
+    <ul class="list" id="balances"></ul>
+  </section>
+
+  <section>
+    <h2>Expenses</h2>
+    <ul class="list" id="expenses"></ul>
+  </section>
+
+  <section>
+    <h2>Save &amp; share</h2>
+    <div class="row">
+      <button class="ghost" id="shareLink">Copy share link</button>
+      <button class="ghost" id="clearExp">Clear expenses</button>
+      <button class="ghost" id="clearAll">Reset everything</button>
+    </div>
+    <p class="note">
+      Everything is saved only in this browser — nothing is uploaded anywhere.
+      To show friends the same split, use <b>Copy share link</b>: the names and expenses travel
+      inside the link itself (after the <code>#</code>), so they never reach any server.
+    </p>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = "money-divided-v1";
+  let state = { people: [], expenses: [] };
+
+  // ---------- storage ----------
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function load() {
+    // A share link (#data=...) takes priority over what's saved locally.
+    const m = location.hash.match(/^#data=(.+)$/);
+    if (m) {
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))));
+        if (valid(parsed)) {
+          state = parsed;
+          save();
+          history.replaceState(null, "", location.pathname + location.search);
+          return;
+        }
+      } catch (e) {}
+    }
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) { const p = JSON.parse(raw); if (valid(p)) state = p; }
+    } catch (e) {}
+  }
+  function valid(s) {
+    return s && Array.isArray(s.people) && Array.isArray(s.expenses);
+  }
+  function shareUrl() {
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(state))))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return location.origin + location.pathname + "#data=" + b64;
+  }
+
+  // ---------- money helpers (work in paise/cents to avoid float errors) ----------
+  const toCents = n => Math.round(Number(n) * 100);
+  const fmt = c => (c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // Split `total` cents among `n` people so the parts add up exactly.
+  function splitCents(total, n) {
+    const base = Math.floor(total / n), extra = total - base * n;
+    return Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
+  }
+
+  function balances() {
+    const bal = Object.fromEntries(state.people.map(p => [p, 0]));
+    for (const e of state.expenses) {
+      if (!(e.payer in bal)) continue;
+      const parts = splitCents(e.cents, e.split.length);
+      bal[e.payer] += e.cents;
+      e.split.forEach((p, i) => { if (p in bal) bal[p] -= parts[i]; });
+    }
+    return bal;
+  }
+
+  // Greedy: repeatedly match the biggest debtor with the biggest creditor.
+  // Produces at most (people - 1) payments.
+  function settle(bal) {
+    const cred = [], debt = [];
+    for (const [p, c] of Object.entries(bal)) {
+      if (c > 0) cred.push({ p, c }); else if (c < 0) debt.push({ p, c: -c });
+    }
+    const out = [];
+    while (cred.length && debt.length) {
+      cred.sort((a, b) => b.c - a.c); debt.sort((a, b) => b.c - a.c);
+      const c = cred[0], d = debt[0], amt = Math.min(c.c, d.c);
+      out.push({ from: d.p, to: c.p, cents: amt });
+      c.c -= amt; d.c -= amt;
+      if (!c.c) cred.shift();
+      if (!d.c) debt.shift();
+    }
+    return out;
+  }
+
+  // ---------- rendering ----------
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+  function render() {
+    // people chips
+    $("people").innerHTML = state.people.length
+      ? state.people.map(p => `<span class="chip">${esc(p)}<button class="x" data-remove="${esc(p)}" title="Remove">✕</button></span>`).join("")
+      : `<span class="empty">No one yet — add your group above.</span>`;
+
+    // payer dropdown + split checkboxes (keep current selections when possible)
+    const prevPayer = $("expPayer").value;
+    const prevChecked = new Set([...document.querySelectorAll("#expSplit input:checked")].map(i => i.value));
+    const firstRender = !$("expSplit").dataset.ready;
+    $("expPayer").innerHTML = state.people.map(p => `<option>${esc(p)}</option>`).join("");
+    if (state.people.includes(prevPayer)) $("expPayer").value = prevPayer;
+    $("expSplit").innerHTML = state.people.map(p => {
+      const on = firstRender || prevChecked.has(p) || !$("expSplit").dataset.known?.split("\u0000").includes(p);
+      return `<label><input type="checkbox" value="${esc(p)}" ${on ? "checked" : ""}> ${esc(p)}</label>`;
+    }).join("");
+    $("expSplit").dataset.ready = "1";
+    $("expSplit").dataset.known = state.people.join("\u0000");
+
+    // expenses
+    $("expenses").innerHTML = state.expenses.length
+      ? state.expenses.map((e, i) => `
+        <li>
+          <div>
+            <div>${esc(e.desc || "Expense")}</div>
+            <div class="muted">${esc(e.payer)} paid · split between ${e.split.length === state.people.length ? "everyone" : e.split.map(esc).join(", ")}</div>
+          </div>
+          <div class="row" style="flex-wrap:nowrap">
+            <span class="amt">${fmt(e.cents)}</span>
+            <button class="x" data-del="${i}" title="Delete">✕</button>
+          </div>
+        </li>`).reverse().join("")
+      : `<li class="empty">No expenses yet.</li>`;
+
+    // balances
+    const bal = balances();
+    $("balances").innerHTML = state.people.length
+      ? state.people.map(p => {
+          const c = bal[p];
+          const cls = c > 0 ? "pos" : c < 0 ? "neg" : "";
+          const label = c > 0 ? "gets back" : c < 0 ? "owes" : "settled";
+          return `<li><span>${esc(p)}</span><span><span class="muted">${label}</span> <span class="amt ${cls}">${fmt(Math.abs(c))}</span></span></li>`;
+        }).join("")
+      : `<li class="empty">Add people to see balances.</li>`;
+
+    // settlements
+    const s = settle(bal);
+    $("settlements").innerHTML = s.length
+      ? s.map(t => `<li class="settle"><span><b>${esc(t.from)}</b> pays <b>${esc(t.to)}</b></span><span class="amt">${fmt(t.cents)}</span></li>`).join("")
+      : `<li class="empty">${state.expenses.length ? "Everyone is settled up 🎉" : "Add expenses to see who owes whom."}</li>`;
+  }
+
+  // ---------- actions ----------
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+
+  function addPeople() {
+    const names = $("personName").value.split(",").map(s => s.trim()).filter(Boolean);
+    let added = 0;
+    for (const n of names) {
+      if (state.people.some(p => p.toLowerCase() === n.toLowerCase())) continue;
+      state.people.push(n); added++;
+    }
+    $("personName").value = "";
+    if (added) { save(); render(); }
+    else if (names.length) toast("Already in the list");
+  }
+
+  $("addPerson").onclick = addPeople;
+  $("personName").onkeydown = e => { if (e.key === "Enter") addPeople(); };
+
+  $("people").onclick = e => {
+    const name = e.target.dataset.remove;
+    if (name == null) return;
+    const used = state.expenses.filter(x => x.payer === name || x.split.includes(name)).length;
+    if (used) {
+      if (!confirm(`${name} is part of ${used} expense(s). Removing them will also delete those expenses. Continue?`)) return;
+      state.expenses = state.expenses.filter(x => x.payer !== name && !x.split.includes(name));
+    }
+    state.people = state.people.filter(p => p !== name);
+    save(); render();
+  };
+
+  $("selAll").onclick = () => document.querySelectorAll("#expSplit input").forEach(i => i.checked = true);
+  $("selNone").onclick = () => document.querySelectorAll("#expSplit input").forEach(i => i.checked = false);
+
+  $("addExpense").onclick = () => {
+    const cents = toCents($("expAmt").value);
+    const payer = $("expPayer").value;
+    const split = [...document.querySelectorAll("#expSplit input:checked")].map(i => i.value);
+    const err = !state.people.length ? "Add some people first."
+      : !(cents > 0) ? "Enter an amount greater than 0."
+      : !split.length ? "Pick at least one person to split between."
+      : "";
+    $("expErr").textContent = err;
+    if (err) return;
+    state.expenses.push({ desc: $("expDesc").value.trim(), payer, cents, split });
+    $("expDesc").value = ""; $("expAmt").value = "";
+    save(); render();
+    toast("Expense added");
+  };
+
+  $("expenses").onclick = e => {
+    const i = e.target.dataset.del;
+    if (i == null) return;
+    state.expenses.splice(Number(i), 1);
+    save(); render();
+  };
+
+  $("shareLink").onclick = async () => {
+    const url = shareUrl();
+    try { await navigator.clipboard.writeText(url); toast("Link copied"); }
+    catch (e) { prompt("Copy this link:", url); }
+  };
+  $("clearExp").onclick = () => {
+    if (!state.expenses.length || !confirm("Delete all expenses? People are kept.")) return;
+    state.expenses = []; save(); render();
+  };
+  $("clearAll").onclick = () => {
+    if (!confirm("Delete all people and expenses?")) return;
+    state = { people: [], expenses: [] }; save(); render();
+  };
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
