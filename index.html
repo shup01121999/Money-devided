@@ -221,6 +221,8 @@
 <script>
 (() => {
   "use strict";
+  // Firebase Realtime Database URL used for live sync. Leave empty to keep rooms on this phone only.
+  const DB_URL = "";
   const KEY = "md-rooms-v2", OLD_KEY = "money-divided-v1";
   const CATS = [["🧾","Other"],["🍽️","Food"],["🍻","Drinks"],["🚕","Travel"],["⛽","Fuel"],["🏨","Stay"],["🛒","Shopping"],
                 ["🎉","Fun"],["🎟️","Tickets"],["🏠","Rent"],["💡","Bills"],["🎁","Gift"]];
@@ -256,9 +258,16 @@
   };
 
   // ---------- storage ----------
-  function save() {
+  function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(db)); }
     catch (e) { toast("Couldn't save on this device"); }
+  }
+  // save locally, then upload whatever changed
+  let syncTimer;
+  function save() {
+    persist();
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => db.rooms.forEach(r => push(r.id)), 200);
   }
   function touch(room) { room.updated = Date.now(); save(); }
   function load() {
@@ -266,7 +275,7 @@
       const p = JSON.parse(localStorage.getItem(KEY) || "null");
       if (p && Array.isArray(p.rooms)) db = { rooms: p.rooms.filter(validRoom) };
     } catch (e) {}
-    if (db.rooms.length) return;
+    if (db.rooms.length) return upgradeRooms();
     // bring over data from the first version of the app
     try {
       const o = JSON.parse(localStorage.getItem(OLD_KEY) || "null");
@@ -282,21 +291,37 @@
         db.rooms.push(room); save();
       }
     } catch (e) {}
+    upgradeRooms();
+  }
+  // Rooms made before sync existed get a private id + encryption key so they can be uploaded.
+  function upgradeRooms() {
+    if (!DB_URL) return;
+    let changed = false;
+    for (const r of db.rooms) {
+      if (r.key) continue;
+      r.id = hexId(); r.key = b64u(rand(16)); r.snap = {};
+      r.members.forEach((m, i) => { if (m.o == null) m.o = i; });
+      changed = true;
+    }
+    if (changed) save();
   }
   function makeRoom(name, names, cur) {
-    return { id: uid(), name, cur: cur ?? "₹", created: Date.now(), updated: Date.now(),
-      members: names.map(n => ({ id: uid(), name: n, active: true })), expenses: [] };
+    const t = Date.now();
+    return { id: DB_URL ? hexId() : uid(), key: DB_URL ? b64u(rand(16)) : undefined, snap: {}, name, cur: cur ?? "₹", created: t, updated: t,
+      members: names.map((n, i) => ({ id: uid(), name: n, active: true, o: t + i })), expenses: [] };
   }
-  const ID = /^[a-z0-9]{1,24}$/i;
+  const ID = /^[a-z0-9]{1,32}$/i;
+  const okMap = o => o && typeof o === "object" && !Array.isArray(o) && Object.keys(o).length > 0 &&
+    Object.entries(o).every(([k, v]) => ID.test(k) && typeof v === "number" && isFinite(v) && v >= 0);
+  const okExp = e => e && typeof e === "object" && Number.isInteger(e.total) && e.total > 0 && MODES[e.mode] && okMap(e.paid) && okMap(e.split);
+  const okMember = m => m && typeof m === "object" && typeof m.name === "string" && m.name.trim();
   function validRoom(r) {
     if (!r || typeof r !== "object" || !ID.test(r.id) || typeof r.name !== "string") return false;
     if (!Array.isArray(r.members) || !Array.isArray(r.expenses)) return false;
-    if (!r.members.every(m => m && ID.test(m.id) && typeof m.name === "string")) return false;
-    const ids = new Set(r.members.map(m => m.id));
-    const okMap = o => o && typeof o === "object" && Object.entries(o).every(([k, v]) => ids.has(k) && typeof v === "number" && isFinite(v) && v >= 0);
-    if (!r.expenses.every(e => e && ID.test(e.id) && Number.isInteger(e.total) && e.total > 0 &&
-        MODES[e.mode] && okMap(e.paid) && okMap(e.split) && Object.keys(e.split).length)) return false;
+    if (!r.members.every(m => okMember(m) && ID.test(m.id))) return false;
+    r.expenses = r.expenses.filter(e => okExp(e) && ID.test(e.id));
     if (typeof r.cur !== "string") r.cur = "₹";
+    if (r.snap && typeof r.snap !== "object") r.snap = {};
     return true;
   }
   const getRoom = id => db.rooms.find(r => r.id === id);
@@ -363,10 +388,182 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
+  // ---------- live sync (Firebase Realtime Database, end-to-end encrypted) ----------
+  // Each room is stored as separate records: meta, m/<memberId>, e/<expenseId>.
+  // Every record is encrypted on the phone with the room key, which only lives in the share link.
+  // room.snap remembers the last server value of each record, so local edits made offline
+  // are kept and uploaded later instead of being overwritten.
+  const rand = n => crypto.getRandomValues(new Uint8Array(n));
+  const hexId = () => [...rand(12)].map(b => b.toString(16).padStart(2, "0")).join("");
+  const live = {};
+  const liveOf = id => live[id] || (live[id] = { tree: {}, status: "" });
+  const keyCache = new Map(), decCache = new Map();
+  async function aesKey(k) {
+    if (!keyCache.has(k)) keyCache.set(k, await crypto.subtle.importKey("raw", unb64u(k), "AES-GCM", false, ["encrypt", "decrypt"]));
+    return keyCache.get(k);
+  }
+  async function enc(room, str) {
+    const iv = rand(12);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(room.key), new TextEncoder().encode(str)));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+    return b64u(out);
+  }
+  async function dec(room, s) {
+    const ck = room.key + "|" + s;
+    if (!decCache.has(ck)) {
+      const b = unb64u(s);
+      const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await aesKey(room.key), b.slice(12));
+      decCache.set(ck, new TextDecoder().decode(pt));
+    }
+    return decCache.get(ck);
+  }
+  const canonMeta = r => JSON.stringify({ name: String(r.name).slice(0, 40), cur: String(r.cur ?? "₹").slice(0, 4) });
+  const canonMember = m => JSON.stringify({ name: String(m.name).slice(0, 30), active: m.active !== false, o: +m.o || 0 });
+  const canonExp = e => JSON.stringify({ type: e.type === "transfer" ? "transfer" : "expense", desc: String(e.desc || ""), cat: String(e.cat || "🧾"),
+    date: String(e.date || ""), note: String(e.note || ""), total: e.total, paid: e.paid, mode: e.mode, split: e.split, created: +e.created || 0 });
+  function canonRec(k, o) {
+    if (k === "meta") return o && typeof o.name === "string" ? canonMeta(o) : undefined;
+    if (k.startsWith("m/")) return okMember(o) ? canonMember(o) : undefined;
+    if (k.startsWith("e/")) return okExp(o) ? canonExp(o) : undefined;
+  }
+  function recsOf(room) {
+    const r = { meta: canonMeta(room) };
+    for (const m of room.members) r["m/" + m.id] = canonMember(m);
+    for (const e of room.expenses) r["e/" + e.id] = canonExp(e);
+    return r;
+  }
+  function applyRecs(room, recs) {
+    const members = [], expenses = [];
+    for (const [k, v] of Object.entries(recs)) {
+      const o = JSON.parse(v);
+      if (k === "meta") { room.name = o.name; room.cur = o.cur; }
+      else if (k.startsWith("m/")) members.push({ id: k.slice(2), ...o });
+      else if (k.startsWith("e/")) expenses.push({ id: k.slice(2), ...o });
+    }
+    room.members = members.sort((a, b) => a.o - b.o);
+    room.expenses = expenses;
+  }
+  const statusText = s => ({ ok: "✓ Synced", busy: "Syncing…", off: "Offline · will sync later", err: "Sync problem" }[s] || "");
+  function setStatus(id, s) {
+    liveOf(id).status = s;
+    const el = document.getElementById("syncStatus");
+    if (el && parseHash().room === id) el.textContent = statusText(s);
+  }
+  async function push(id) {
+    const room = getRoom(id);
+    if (!DB_URL || !room?.key || room.joining || room.notFound) return;
+    const st = liveOf(id);
+    if (st.pushing) { st.pushAgain = true; return; }
+    st.pushing = true;
+    let ok = true;
+    try {
+      const L = recsOf(room), S = room.snap || (room.snap = {});
+      const changed = [...new Set([...Object.keys(L), ...Object.keys(S)])].filter(k => L[k] !== S[k]);
+      if (changed.length) setStatus(id, "busy");
+      for (const k of changed) {
+        const url = `${DB_URL}/rooms/${id}/${k}.json`;
+        const res = L[k] === undefined ? await fetch(url, { method: "DELETE" })
+          : await fetch(url, { method: "PUT", body: JSON.stringify(await enc(room, L[k])) });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        if (L[k] === undefined) delete S[k]; else S[k] = L[k];
+      }
+      if (changed.length) { persist(); setStatus(id, "ok"); }
+    } catch (e) {
+      ok = false; setStatus(id, "off");
+      clearTimeout(st.retry); st.retry = setTimeout(() => push(id), 5000);
+    } finally {
+      st.pushing = false;
+      if (st.pushAgain && ok) { st.pushAgain = false; push(id); }
+    }
+  }
+  function setAt(st, path, data) {
+    const parts = path.split("/").filter(Boolean);
+    if (parts.some(p => p === "__proto__" || p === "constructor" || p === "prototype")) return;
+    if (!parts.length) { st.tree = data && typeof data === "object" ? data : {}; return; }
+    let o = st.tree;
+    for (const p of parts.slice(0, -1)) { if (!o[p] || typeof o[p] !== "object") o[p] = {}; o = o[p]; }
+    if (data === null) delete o[parts.at(-1)]; else o[parts.at(-1)] = data;
+  }
+  async function processRemote(id) {
+    const st = liveOf(id);
+    if (st.busy) { st.again = true; return; }
+    st.busy = true;
+    try {
+      do {
+        st.again = false;
+        let room = getRoom(id);
+        if (!room) return;
+        const tree = st.tree || {};
+        if (room.joining) {
+          if (!tree.meta) { room.notFound = true; rerenderIf(id); continue; }
+          room.joining = false; room.notFound = false;
+        }
+        const R = {};
+        const add = async (k, v) => { if (typeof v !== "string") return; try { const c = canonRec(k, JSON.parse(await dec(room, v))); if (c) R[k] = c; } catch (e) {} };
+        await add("meta", tree.meta);
+        for (const [k, v] of Object.entries(tree.m || {})) if (ID.test(k)) await add("m/" + k, v);
+        for (const [k, v] of Object.entries(tree.e || {})) if (ID.test(k)) await add("e/" + k, v);
+        room = getRoom(id);
+        if (!room) return;
+        // 3-way merge per record: keep local edits that haven't been uploaded yet, take everything else from the server
+        const L = recsOf(room), S = room.snap || {}, out = {}, snap = {};
+        let pending = false;
+        for (const k of new Set([...Object.keys(L), ...Object.keys(S), ...Object.keys(R)])) {
+          if (L[k] !== S[k]) {
+            if (L[k] !== undefined) out[k] = L[k];
+            if (R[k] !== undefined) snap[k] = R[k];
+            if (L[k] !== R[k]) pending = true;
+          } else if (R[k] !== undefined) { out[k] = R[k]; snap[k] = R[k]; }
+        }
+        if (!out.meta) out.meta = L.meta;
+        applyRecs(room, out);
+        room.snap = snap;
+        persist();
+        rerenderIf(id);
+        if (pending) push(id);
+      } while (st.again);
+    } finally { st.busy = false; }
+  }
+  function rerenderIf(id) {
+    if (parseHash().room !== id) return;
+    const a = document.activeElement;
+    if (a && $("#app").contains(a) && a.matches("input, textarea")) return;
+    rerender();
+  }
+  function subscribe(id) {
+    for (const [k, st] of Object.entries(live)) if (k !== id && st.es) { st.es.close(); st.es = null; }
+    const room = id && getRoom(id);
+    if (!DB_URL || !room?.key) return;
+    const st = liveOf(id);
+    if (st.es) return;
+    if (!st.status) st.status = "busy";
+    const es = st.es = new EventSource(`${DB_URL}/rooms/${id}.json`);
+    const handle = kind => ev => {
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (!m || typeof m.path !== "string") return;
+      if (kind === "put") setAt(st, m.path, m.data);
+      else if (m.data && typeof m.data === "object") for (const [k, v] of Object.entries(m.data)) setAt(st, m.path + "/" + k, v);
+      if (!st.pushing) setStatus(id, "ok");
+      processRemote(id);
+    };
+    es.addEventListener("put", handle("put"));
+    es.addEventListener("patch", handle("patch"));
+    es.addEventListener("cancel", () => setStatus(id, "err"));
+    es.onerror = () => {
+      setStatus(id, "off");
+      if (es.readyState === 2) { // browser gave up: try again shortly
+        st.es = null;
+        setTimeout(() => { if (parseHash().room === id && !liveOf(id).es) subscribe(id); }, 5000);
+      }
+    };
+  }
+  window.addEventListener("online", () => db.rooms.forEach(r => push(r.id)));
+
   // ---------- routing ----------
   function parseHash() {
     const h = location.hash;
     if (h.startsWith("#share=")) return { share: h.slice(7) };
+    if (h.startsWith("#join=")) { const [id, key] = h.slice(6).split("."); return { join: { id, key } }; }
     const m = h.match(/^#\/r\/([^/]+)(?:\/(\w+))?/);
     return m ? { room: m[1], tab: m[2] || "settle" } : {};
   }
@@ -379,8 +576,25 @@
       renderHome();
       return importShared(r.share);
     }
+    if (r.join) {
+      const { id, key } = r.join;
+      if (!DB_URL || !ID.test(id || "") || !/^[A-Za-z0-9_-]{16,64}$/.test(key || "")) {
+        history.replaceState(null, "", location.pathname + location.search); renderHome();
+        return toast("This link doesn't look right");
+      }
+      let room = getRoom(id);
+      if (!room) {
+        room = { id, key, name: "Loading…", cur: "₹", members: [], expenses: [], joining: true, created: Date.now(), updated: Date.now() };
+        room.snap = { meta: canonMeta(room) };
+        db.rooms.push(room); persist();
+      } else if (!room.key) room.key = key;
+      history.replaceState(null, "", `#/r/${id}/settle`);
+      renderRoom(room, "settle");
+      return subscribe(id);
+    }
     const room = r.room && getRoom(r.room);
     if (room) renderRoom(room, r.tab); else renderHome();
+    subscribe(room ? room.id : null);
   }
   window.addEventListener("hashchange", route);
 
@@ -408,18 +622,22 @@
   function renderRoom(room, tab) {
     document.title = room.name + " · Money Divided";
     const tabs = [["settle", "Settle up"], ["expenses", "Expenses"], ["people", "People"]];
-    const body = tab === "expenses" ? expensesTab(room) : tab === "people" ? peopleTab(room) : settleTab(room);
+    const body = room.notFound
+      ? `<div class="empty"><div class="em">🔍</div><p><b>Couldn't find this room</b></p><p>The link may be incomplete. Ask your friend to share it again.</p>
+          <button class="btn danger hold" data-hold="delRoom">Press and hold to remove</button></div>`
+      : room.joining ? `<div class="empty"><div class="em">⏳</div><p><b>Loading room…</b></p><p>Needs an internet connection the first time.</p></div>`
+      : tab === "expenses" ? expensesTab(room) : tab === "people" ? peopleTab(room) : settleTab(room);
     $("#app").innerHTML = `
       <header class="top">
         <div class="bar">
           <button class="icon" data-act="home" aria-label="All rooms">${ICON.back}</button>
-          <div class="title">${esc(room.name)}<small>${room.members.length} people · ${room.expenses.length} entries</small></div>
+          <div class="title">${esc(room.name)}<small>${room.members.length} people${room.key && DB_URL ? ` · <span id="syncStatus">${statusText(liveOf(room.id).status)}</span>` : ` · ${room.expenses.length} entries`}</small></div>
           <button class="icon" data-act="share" aria-label="Share room">${ICON.share}</button>
         </div>
         <nav class="tabs">${tabs.map(([k, l]) => `<button class="${k === tab ? "on" : ""}" data-act="tab" data-tab="${k}">${l}</button>`).join("")}</nav>
       </header>
       <div class="page">${body}</div>
-      ${room.members.length ? `<button class="fab" data-act="addExp">＋ Add expense</button>` : ""}`;
+      ${room.members.length && !room.joining && !room.notFound ? `<button class="fab" data-act="addExp">＋ Add expense</button>` : ""}`;
   }
   const curRoom = () => getRoom(parseHash().room);
   const curTab = () => parseHash().tab || "settle";
@@ -527,7 +745,10 @@
         <div class="card-h" style="padding:0 0 12px">Room settings</div>
         <label class="field"><span>Room name</span><input data-room="name" value="${esc(room.name)}" maxlength="40"></label>
         <label class="field"><span>Currency symbol</span><input data-room="cur" value="${esc(room.cur)}" maxlength="4" style="width:100px"></label>
-        <button class="btn danger block hold" data-hold="delRoom" style="--hold:2s">Press and hold to delete room</button>
+        ${room.key && DB_URL
+          ? `<button class="btn danger block hold" data-hold="delRoom" style="--hold:2s">Press and hold to remove from this phone</button>
+             <p class="info" style="margin:8px 2px 0">Only removes it from your phone. Everyone else with the link keeps the room.</p>`
+          : `<button class="btn danger block hold" data-hold="delRoom" style="--hold:2s">Press and hold to delete room</button>`}
       </div>`;
   }
 
@@ -745,7 +966,7 @@
     tab: t => { const r = curRoom(); history.replaceState(history.state, "", `#/r/${r.id}/${t.dataset.tab}`); renderRoom(r, t.dataset.tab); window.scrollTo(0, 0); },
     async share() {
       const room = curRoom();
-      const url = location.href.split("#")[0] + "#share=" + await encodeRoom(room);
+      const url = location.href.split("#")[0] + (room.key && DB_URL ? `#join=${room.id}.${room.key}` : "#share=" + await encodeRoom(room));
       if (navigator.share) {
         try { await navigator.share({ title: room.name, text: `"${room.name}" on Money Divided`, url }); return; }
         catch (e) { if (e.name === "AbortError") return; }
@@ -831,7 +1052,7 @@
       let added = 0;
       for (const n of parseNames(input.value)) {
         if (room.members.some(m => m.name.toLowerCase() === n.toLowerCase())) continue;
-        room.members.push({ id: uid(), name: n, active: true }); added++;
+        room.members.push({ id: uid(), name: n, active: true, o: Date.now() + added }); added++;
       }
       if (!input.value.trim()) { input.focus(); return; }
       if (!added) return toast("Already in this room");
@@ -855,13 +1076,13 @@
       const room = pendingImport; if (!room) return;
       const i = db.rooms.findIndex(r => r.id === room.id);
       if (i >= 0) { room.lastPayer = db.rooms[i].lastPayer; db.rooms[i] = room; } else db.rooms.push(room);
-      pendingImport = null; save(); openRoom(room.id);
+      pendingImport = null; upgradeRooms(); save(); openRoom(room.id);
       toast("Room saved on this phone");
     },
     importCopy() {
       const room = pendingImport; if (!room) return;
       room.id = uid(); room.name = (room.name + " (shared)").slice(0, 40);
-      db.rooms.push(room); pendingImport = null; save(); openRoom(room.id);
+      db.rooms.push(room); pendingImport = null; upgradeRooms(); save(); openRoom(room.id);
       toast("Saved as a separate room");
     },
     memberInUse(t) {
@@ -883,7 +1104,7 @@
     },
     delRoom() {
       const room = curRoom();
-      undoable(`"${room.name}" deleted`, () => { db.rooms = db.rooms.filter(r => r !== room); });
+      undoable(`"${room.name}" removed`, () => { db.rooms = db.rooms.filter(r => r !== room); });
       history.replaceState(null, "", location.pathname + location.search);
       route();
     },
@@ -935,6 +1156,7 @@
 
   load();
   route();
+  db.rooms.forEach(r => push(r.id)); // upload anything left over from an offline session
 })();
 </script>
 </body>

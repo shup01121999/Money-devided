@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "$room.matches(/^[0-9a-f]{24}$/)",
+        ".write": "$room.matches(/^[0-9a-f]{24}$/)",
+        "meta": { ".validate": "newData.isString() && newData.val().length < 1000" },
+        "m": { "$id": { ".validate": "newData.isString() && newData.val().length < 1000" } },
+        "e": { "$id": { ".validate": "newData.isString() && newData.val().length < 8000" } },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
