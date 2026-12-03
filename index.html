@@ -2,361 +2,939 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Money Divided">
 <title>Money Divided</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💸</text></svg>">
 <style>
   :root {
-    --bg: #f6f7fb; --card: #ffffff; --text: #1d2330; --muted: #6b7385;
-    --line: #e3e6ee; --accent: #4f6bed; --accent-ink: #ffffff;
-    --pos: #12805c; --neg: #c2410c; --danger: #c62828;
+    --bg: #f3f4f9; --card: #ffffff; --text: #141824; --muted: #6b7280; --line: #e6e8f0;
+    --accent: #4f46e5; --accent-2: #eceefe; --on-accent: #ffffff;
+    --pos: #0f8a5f; --neg: #c2410c; --danger: #dc2626; --danger-bg: #fde8e8;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 6px 18px rgba(16,24,40,.06);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #12141a; --card: #1b1e27; --text: #e8eaf0; --muted: #9aa1b2;
-      --line: #2b2f3b; --accent: #7b91ff; --accent-ink: #0d0f14;
-      --pos: #4ade9a; --neg: #fb923c; --danger: #f87171;
+      --bg: #0e1016; --card: #181b24; --text: #eceef4; --muted: #9097a8; --line: #272b37;
+      --accent: #8b8cff; --accent-2: #23264a; --on-accent: #0e1016;
+      --pos: #4ade9a; --neg: #fb923c; --danger: #f87171; --danger-bg: #3b1717;
+      --shadow: none;
     }
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
   }
-  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
-  h1 { font-size: 1.6rem; margin: 0 0 4px; }
-  h2 { font-size: 1.1rem; margin: 0 0 12px; }
-  .sub { color: var(--muted); margin: 0 0 20px; }
-  section {
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-    padding: 16px; margin-bottom: 16px;
+  #app { max-width: 560px; margin: 0 auto; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* header */
+  .top {
+    position: sticky; top: 0; z-index: 10; background: var(--bg);
+    padding-top: env(safe-area-inset-top);
   }
-  input, select, button { font: inherit; color: inherit; }
-  input[type=text], input[type=number], select {
-    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
-    padding: 8px 10px; min-width: 0;
+  .bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; min-height: 64px; }
+  .title { flex: 1; min-width: 0; font-weight: 800; font-size: 1.25rem; }
+  .title, .title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title small { display: block; font-weight: 500; font-size: .8rem; color: var(--muted); }
+  .icon {
+    width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent;
+    display: grid; place-items: center; flex: none;
   }
-  button {
-    background: var(--accent); color: var(--accent-ink); border: 0;
-    border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600;
+  .icon:active { background: var(--line); }
+  .icon svg { width: 24px; height: 24px; }
+
+  /* segmented controls */
+  .tabs { display: flex; background: var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
+  .top .tabs { margin: 0 12px 10px; }
+  .tabs button {
+    flex: 1; border: 0; background: transparent; padding: 9px 4px; border-radius: 10px;
+    font-weight: 600; font-size: .92rem; color: var(--muted); min-height: 40px;
   }
-  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
-  button.x { background: transparent; color: var(--muted); padding: 0 4px; font-weight: 400; }
-  button.x:hover { color: var(--danger); }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .row > input[type=text] { flex: 1 1 160px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .chip {
-    display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--bg);
+  .tabs button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+  .seg { margin-bottom: 12px; }
+
+  .page { padding: 4px 12px 24px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: var(--shadow); margin-bottom: 14px; overflow: hidden;
   }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .grid label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
-  .grid .field { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); }
-  .grid .full { grid-column: 1 / -1; }
-  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
-  .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text); font-size: .95rem; }
-  .checks label { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
-  .linkbtns { display: flex; gap: 12px; font-size: .85rem; }
-  .linkbtns a { color: var(--accent); cursor: pointer; }
-  ul.list { list-style: none; margin: 0; padding: 0; }
-  ul.list li {
-    display: flex; justify-content: space-between; gap: 10px; align-items: flex-start;
-    padding: 10px 0; border-top: 1px solid var(--line);
+  .card-h {
+    padding: 14px 16px 2px; font-size: .75rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--muted);
   }
-  ul.list li:first-child { border-top: 0; }
-  .muted { color: var(--muted); font-size: .85rem; }
-  .amt { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 60px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  button.row { width: 100%; border: 0; background: none; text-align: left; }
+  button.row:active { background: var(--bg); }
+  .grow { flex: 1; min-width: 0; }
+  .main, .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .main { font-weight: 600; }
+  .sub { font-size: .84rem; color: var(--muted); }
+  .amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pos { color: var(--pos); } .neg { color: var(--neg); }
-  .settle { font-size: 1.05rem; }
-  .settle b { font-weight: 700; }
-  .empty { color: var(--muted); font-style: italic; }
-  .err { color: var(--danger); font-size: .9rem; min-height: 1.2em; margin: 8px 0 0; }
-  .note { font-size: .85rem; color: var(--muted); margin-top: 10px; }
-  .toast {
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px;
-    opacity: 0; transition: opacity .2s; pointer-events: none;
+  .arrow { color: var(--muted); font-size: 1.4rem; }
+  .av {
+    width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 700; color: #fff; flex: none; font-size: 1rem;
   }
-  .toast.show { opacity: 1; }
+  .av.sm { width: 26px; height: 26px; font-size: .78rem; }
+  .av.lg { width: 64px; height: 64px; font-size: 1.6rem; }
+  .cat {
+    width: 42px; height: 42px; border-radius: 12px; background: var(--accent-2);
+    display: grid; place-items: center; font-size: 1.3rem; flex: none;
+  }
+  .hero { padding: 18px 16px; display: flex; gap: 12px; }
+  .hero > div { flex: 1; }
+  .hero .label { font-size: .8rem; color: var(--muted); font-weight: 600; }
+  .hero .big { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .date-h {
+    font-size: .75rem; font-weight: 700; letter-spacing: .06em; color: var(--muted);
+    margin: 16px 6px 6px; text-transform: uppercase;
+  }
+  .empty { text-align: center; padding: 36px 20px; color: var(--muted); }
+  .empty .em { font-size: 2.6rem; }
+  .empty b { color: var(--text); }
+  .info { font-size: .84rem; color: var(--muted); }
+  .center { text-align: center; }
+
+  /* buttons */
+  .btn {
+    border: 0; border-radius: 14px; padding: 12px 16px; font-weight: 700;
+    background: var(--accent-2); color: var(--accent); min-height: 48px;
+  }
+  .btn.primary { background: var(--accent); color: var(--on-accent); }
+  .btn.block { width: 100%; display: block; }
+  .btn.small { min-height: 36px; padding: 6px 12px; font-size: .85rem; border-radius: 10px; }
+  .btn.danger { background: var(--danger-bg); color: var(--danger); }
+  .btn + .btn { margin-top: 10px; }
+  .link { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 10px 12px; min-height: 44px; }
+  .link.sm { min-height: 32px; padding: 4px 8px; font-size: .85rem; }
+  .link.strong { font-weight: 800; }
+  .trash {
+    width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--danger-bg);
+    color: var(--danger); display: grid; place-items: center; flex: none;
+  }
+  .trash.off { background: var(--line); color: var(--muted); }
+  .trash svg { width: 20px; height: 20px; }
+  /* press-and-hold to confirm */
+  .hold {
+    position: relative; overflow: hidden; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  .hold::after {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 0; background: currentColor; opacity: .25;
+  }
+  .hold.holding::after { width: 100%; transition: width var(--hold, 1.2s) linear; }
+
+  .fab {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    border: 0; border-radius: 999px; padding: 16px 28px; background: var(--accent); color: var(--on-accent);
+    font-weight: 800; font-size: 1.05rem; box-shadow: 0 10px 28px rgba(79,70,229,.4); white-space: nowrap;
+  }
+  .fab:active { transform: translateX(-50%) scale(.97); }
+
+  /* forms */
+  input:not([type=checkbox]), textarea {
+    font: inherit; font-size: 16px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; width: 100%; min-width: 0;
+  }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea { resize: vertical; }
+  .field { display: block; margin-bottom: 18px; }
+  .field > span:first-child { display: block; font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .chips.scroll::-webkit-scrollbar { display: none; }
+  .chip {
+    border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px 6px 8px;
+    font-size: .92rem; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; flex: none;
+  }
+  .chip.txt { padding-left: 12px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); flex: none; margin: 0; }
+  input.switch {
+    appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 999px;
+    background: var(--line); position: relative; transition: background .2s; cursor: pointer;
+  }
+  input.switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3);
+  }
+  input.switch:checked { background: var(--accent); }
+  input.switch:checked::after { left: 23px; }
+  .amt-wrap { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 4px 0 18px; }
+  .amt-wrap span { font-size: 2rem; font-weight: 700; color: var(--muted); }
+  .amt-wrap input.big {
+    font-size: 2.4rem; font-weight: 800; border: 0; background: transparent; text-align: center;
+    width: 70%; padding: 4px; border-bottom: 2px solid var(--line); border-radius: 0;
+  }
+  .split-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); min-height: 52px; }
+  .split-row input:not([type=checkbox]) { width: 96px; flex: none; text-align: right; padding: 8px 10px; }
+  .split-row .share { font-size: .85rem; color: var(--muted); min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+  .split-tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px; }
+  .status { font-size: .85rem; font-weight: 600; padding: 8px 0 0; }
+  .status.ok { color: var(--pos); } .status.bad { color: var(--neg); }
+  .err { color: var(--danger); font-weight: 700; font-size: .92rem; min-height: 1.3em; margin: 4px 0 12px; }
+
+  /* sheet */
+  .sheet-wrap {
+    position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5);
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .sheet-wrap.open { display: flex; }
+  .sheet {
+    background: var(--card); width: 100%; max-width: 560px; max-height: 94vh; max-height: 94dvh;
+    border-radius: 22px 22px 0 0; display: flex; flex-direction: column; animation: up .22s ease-out;
+  }
+  @keyframes up { from { transform: translateY(40px); opacity: .5; } }
+  .sheet-head {
+    display: flex; align-items: center; justify-content: space-between; padding: 8px 4px;
+    border-bottom: 1px solid var(--line); flex: none;
+  }
+  .sheet-head b { font-size: 1.05rem; }
+  .sheet-body { overflow: auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 60;
+    transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: .2s;
+    background: var(--text); color: var(--bg); padding: 12px 16px; border-radius: 14px;
+    display: flex; gap: 16px; align-items: center; width: max-content; max-width: calc(100% - 32px);
+    font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button { border: 0; background: none; color: var(--bg); font-weight: 800; text-decoration: underline; padding: 4px; }
+  .member-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0 18px; }
 </style>
 </head>
 <body>
-<main>
-  <h1>Money Divided</h1>
-  <p class="sub">Add who paid for what, and get the fewest payments needed to settle up.</p>
-
-  <section>
-    <h2>1. People</h2>
-    <div class="row">
-      <input type="text" id="personName" placeholder="Name (or several, separated by commas)">
-      <button id="addPerson">Add</button>
-    </div>
-    <div class="chips" id="people"></div>
-  </section>
-
-  <section>
-    <h2>2. Add an expense</h2>
-    <div class="grid">
-      <label class="full">What for
-        <input type="text" id="expDesc" placeholder="e.g. Dinner, Cab, Hotel">
-      </label>
-      <label>Amount
-        <input type="number" id="expAmt" min="0" step="0.01" placeholder="0.00" inputmode="decimal">
-      </label>
-      <label>Paid by
-        <select id="expPayer"></select>
-      </label>
-      <div class="full field">
-        <span class="row" style="justify-content:space-between">
-          <span>Split equally between</span>
-          <span class="linkbtns"><a id="selAll">All</a><a id="selNone">None</a></span>
-        </span>
-        <div class="checks" id="expSplit"></div>
-      </div>
-    </div>
-    <p class="err" id="expErr"></p>
-    <button id="addExpense">Add expense</button>
-  </section>
-
-  <section>
-    <h2>3. Who pays whom</h2>
-    <ul class="list" id="settlements"></ul>
-  </section>
-
-  <section>
-    <h2>Balances</h2>
-    <ul class="list" id="balances"></ul>
-  </section>
-
-  <section>
-    <h2>Expenses</h2>
-    <ul class="list" id="expenses"></ul>
-  </section>
-
-  <section>
-    <h2>Save &amp; share</h2>
-    <div class="row">
-      <button class="ghost" id="shareLink">Copy share link</button>
-      <button class="ghost" id="clearExp">Clear expenses</button>
-      <button class="ghost" id="clearAll">Reset everything</button>
-    </div>
-    <p class="note">
-      Everything is saved only in this browser — nothing is uploaded anywhere.
-      To show friends the same split, use <b>Copy share link</b>: the names and expenses travel
-      inside the link itself (after the <code>#</code>), so they never reach any server.
-    </p>
-  </section>
-</main>
-<div class="toast" id="toast"></div>
+<div id="app"></div>
+<div class="sheet-wrap" id="sheetWrap"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 (() => {
-  const KEY = "money-divided-v1";
-  let state = { people: [], expenses: [] };
+  "use strict";
+  const KEY = "md-rooms-v2", OLD_KEY = "money-divided-v1";
+  const CATS = [["🧾","Other"],["🍽️","Food"],["🍻","Drinks"],["🚕","Travel"],["⛽","Fuel"],["🏨","Stay"],["🛒","Shopping"],
+                ["🎉","Fun"],["🎟️","Tickets"],["🏠","Rent"],["💡","Bills"],["🎁","Gift"]];
+  const MODES = { equal: "split equally", exact: "split by amounts", shares: "split by shares", percent: "split by %" };
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v14"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',
+  };
+
+  let db = { rooms: [] };
+  let draft = null, draftRoom = null, pendingImport = null, holdFired = false;
+
+  // ---------- helpers ----------
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+  const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const toCents = v => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); return isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
+  const num = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
+  const fmt = (c, cur = "") => {
+    const a = Math.abs(c);
+    return (c < 0 ? "-" : "") + cur + (a / 100).toLocaleString("en-IN", { minimumFractionDigits: a % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  };
+  const hue = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) % 360; return h; };
+  const av = (name, size = "") =>
+    `<span class="av ${size}" style="background:hsl(${hue(name)} 55% 47%)">${esc(([...String(name).trim()][0] || "?").toUpperCase())}</span>`;
+  const parseNames = s => String(s).split(/[,\n]/).map(x => x.trim().slice(0, 30)).filter(Boolean);
+  const dateLabel = d => {
+    if (d === today()) return "Today";
+    const dt = new Date(d + "T00:00:00");
+    return isNaN(dt) ? d : dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: dt.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  };
 
   // ---------- storage ----------
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    try { localStorage.setItem(KEY, JSON.stringify(db)); }
+    catch (e) { toast("Couldn't save on this device"); }
   }
+  function touch(room) { room.updated = Date.now(); save(); }
   function load() {
-    // A share link (#data=...) takes priority over what's saved locally.
-    const m = location.hash.match(/^#data=(.+)$/);
-    if (m) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))));
-        if (valid(parsed)) {
-          state = parsed;
-          save();
-          history.replaceState(null, "", location.pathname + location.search);
-          return;
-        }
-      } catch (e) {}
-    }
     try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) { const p = JSON.parse(raw); if (valid(p)) state = p; }
+      const p = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (p && Array.isArray(p.rooms)) db = { rooms: p.rooms.filter(validRoom) };
+    } catch (e) {}
+    if (db.rooms.length) return;
+    // bring over data from the first version of the app
+    try {
+      const o = JSON.parse(localStorage.getItem(OLD_KEY) || "null");
+      if (o && Array.isArray(o.people) && o.people.length) {
+        const room = makeRoom("My group", o.people, "₹");
+        const idOf = Object.fromEntries(room.members.map(m => [m.name, m.id]));
+        for (const e of o.expenses || []) {
+          if (!idOf[e.payer] || !e.cents || !e.split?.length) continue;
+          room.expenses.push({ id: uid(), type: "expense", desc: e.desc || "", cat: "🧾", date: today(), note: "",
+            total: e.cents, paid: { [idOf[e.payer]]: e.cents }, mode: "equal",
+            split: Object.fromEntries(e.split.filter(n => idOf[n]).map(n => [idOf[n], 1])), created: Date.now() });
+        }
+        db.rooms.push(room); save();
+      }
     } catch (e) {}
   }
-  function valid(s) {
-    return s && Array.isArray(s.people) && Array.isArray(s.expenses);
+  function makeRoom(name, names, cur) {
+    return { id: uid(), name, cur: cur ?? "₹", created: Date.now(), updated: Date.now(),
+      members: names.map(n => ({ id: uid(), name: n, active: true })), expenses: [] };
   }
-  function shareUrl() {
-    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(state))))
-      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return location.origin + location.pathname + "#data=" + b64;
+  const ID = /^[a-z0-9]{1,24}$/i;
+  function validRoom(r) {
+    if (!r || typeof r !== "object" || !ID.test(r.id) || typeof r.name !== "string") return false;
+    if (!Array.isArray(r.members) || !Array.isArray(r.expenses)) return false;
+    if (!r.members.every(m => m && ID.test(m.id) && typeof m.name === "string")) return false;
+    const ids = new Set(r.members.map(m => m.id));
+    const okMap = o => o && typeof o === "object" && Object.entries(o).every(([k, v]) => ids.has(k) && typeof v === "number" && isFinite(v) && v >= 0);
+    if (!r.expenses.every(e => e && ID.test(e.id) && Number.isInteger(e.total) && e.total > 0 &&
+        MODES[e.mode] && okMap(e.paid) && okMap(e.split) && Object.keys(e.split).length)) return false;
+    if (typeof r.cur !== "string") r.cur = "₹";
+    return true;
   }
+  const getRoom = id => db.rooms.find(r => r.id === id);
+  const nameOf = (room, id) => room.members.find(m => m.id === id)?.name ?? "?";
 
-  // ---------- money helpers (work in paise/cents to avoid float errors) ----------
-  const toCents = n => Math.round(Number(n) * 100);
-  const fmt = c => (c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  // Split `total` cents among `n` people so the parts add up exactly.
-  function splitCents(total, n) {
-    const base = Math.floor(total / n), extra = total - base * n;
-    return Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
+  // ---------- money maths (all in paise/cents) ----------
+  // Split `total` in proportion to weights; parts always add up exactly to total.
+  function distribute(total, w) {
+    const ks = Object.keys(w).filter(k => w[k] > 0);
+    const S = ks.reduce((a, k) => a + w[k], 0), out = {}, fr = [];
+    if (!S) return out;
+    let used = 0;
+    for (const k of ks) { const x = total * w[k] / S, f = Math.floor(x); out[k] = f; used += f; fr.push([x - f, k]); }
+    fr.sort((a, b) => b[0] - a[0]);
+    for (let i = 0; i < total - used; i++) out[fr[i % fr.length][1]]++;
+    return out;
   }
-
-  function balances() {
-    const bal = Object.fromEntries(state.people.map(p => [p, 0]));
-    for (const e of state.expenses) {
-      if (!(e.payer in bal)) continue;
-      const parts = splitCents(e.cents, e.split.length);
-      bal[e.payer] += e.cents;
-      e.split.forEach((p, i) => { if (p in bal) bal[p] -= parts[i]; });
+  function owedOf(e) {
+    if (e.mode === "exact") return { ...e.split };
+    if (e.mode === "equal") return distribute(e.total, Object.fromEntries(Object.keys(e.split).map(k => [k, 1])));
+    return distribute(e.total, e.split);
+  }
+  function stats(room) {
+    const bal = {}, paid = {}, share = {};
+    for (const m of room.members) bal[m.id] = paid[m.id] = share[m.id] = 0;
+    for (const e of room.expenses) {
+      const owed = owedOf(e);
+      for (const [k, c] of Object.entries(e.paid)) if (k in bal) { bal[k] += c; if (e.type !== "transfer") paid[k] += c; }
+      for (const [k, c] of Object.entries(owed)) if (k in bal) { bal[k] -= c; if (e.type !== "transfer") share[k] += c; }
     }
-    return bal;
+    return { bal, paid, share };
   }
-
-  // Greedy: repeatedly match the biggest debtor with the biggest creditor.
-  // Produces at most (people - 1) payments.
+  // Greedy: biggest debtor pays biggest creditor. At most (people - 1) payments.
   function settle(bal) {
-    const cred = [], debt = [];
-    for (const [p, c] of Object.entries(bal)) {
-      if (c > 0) cred.push({ p, c }); else if (c < 0) debt.push({ p, c: -c });
-    }
-    const out = [];
+    const cred = [], debt = [], out = [];
+    for (const [p, c] of Object.entries(bal)) { if (c > 0) cred.push({ p, c }); else if (c < 0) debt.push({ p, c: -c }); }
     while (cred.length && debt.length) {
       cred.sort((a, b) => b.c - a.c); debt.sort((a, b) => b.c - a.c);
       const c = cred[0], d = debt[0], amt = Math.min(c.c, d.c);
-      out.push({ from: d.p, to: c.p, cents: amt });
+      out.push({ from: d.p, to: c.p, c: amt });
       c.c -= amt; d.c -= amt;
       if (!c.c) cred.shift();
       if (!d.c) debt.shift();
     }
     return out;
   }
+  const spentOf = room => room.expenses.filter(e => e.type !== "transfer").reduce((a, e) => a + e.total, 0);
+  const usage = (room, id) => room.expenses.filter(e => id in e.paid || id in e.split).length;
 
-  // ---------- rendering ----------
-  const $ = id => document.getElementById(id);
-  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  // ---------- share links (data lives after the #, never sent to a server) ----------
+  const b64u = b => { let s = ""; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  async function encodeRoom(room) {
+    const { lastPayer, ...clean } = room;
+    const bytes = new TextEncoder().encode(JSON.stringify(clean));
+    if (window.CompressionStream) { try { return "z" + b64u(await pipe(bytes, new CompressionStream("deflate-raw"))); } catch (e) {} }
+    return "j" + b64u(bytes);
+  }
+  async function decodeRoom(code) {
+    let bytes = unb64u(code.slice(1));
+    if (code[0] === "z") bytes = await pipe(bytes, new DecompressionStream("deflate-raw"));
+    else if (code[0] !== "j") throw new Error("bad code");
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
 
-  function render() {
-    // people chips
-    $("people").innerHTML = state.people.length
-      ? state.people.map(p => `<span class="chip">${esc(p)}<button class="x" data-remove="${esc(p)}" title="Remove">✕</button></span>`).join("")
-      : `<span class="empty">No one yet — add your group above.</span>`;
+  // ---------- routing ----------
+  function parseHash() {
+    const h = location.hash;
+    if (h.startsWith("#share=")) return { share: h.slice(7) };
+    const m = h.match(/^#\/r\/([^/]+)(?:\/(\w+))?/);
+    return m ? { room: m[1], tab: m[2] || "settle" } : {};
+  }
+  function openRoom(id, tab = "settle") { history.pushState({ fromHome: true }, "", `#/r/${id}/${tab}`); route(); }
+  async function route() {
+    closeSheet();
+    const r = parseHash();
+    if (r.share) {
+      history.replaceState(null, "", location.pathname + location.search);
+      renderHome();
+      return importShared(r.share);
+    }
+    const room = r.room && getRoom(r.room);
+    if (room) renderRoom(room, r.tab); else renderHome();
+  }
+  window.addEventListener("hashchange", route);
 
-    // payer dropdown + split checkboxes (keep current selections when possible)
-    const prevPayer = $("expPayer").value;
-    const prevChecked = new Set([...document.querySelectorAll("#expSplit input:checked")].map(i => i.value));
-    const firstRender = !$("expSplit").dataset.ready;
-    $("expPayer").innerHTML = state.people.map(p => `<option>${esc(p)}</option>`).join("");
-    if (state.people.includes(prevPayer)) $("expPayer").value = prevPayer;
-    $("expSplit").innerHTML = state.people.map(p => {
-      const on = firstRender || prevChecked.has(p) || !$("expSplit").dataset.known?.split("\u0000").includes(p);
-      return `<label><input type="checkbox" value="${esc(p)}" ${on ? "checked" : ""}> ${esc(p)}</label>`;
-    }).join("");
-    $("expSplit").dataset.ready = "1";
-    $("expSplit").dataset.known = state.people.join("\u0000");
+  // ---------- views ----------
+  function renderHome() {
+    document.title = "Money Divided";
+    const rooms = [...db.rooms].sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    $("#app").innerHTML = `
+      <header class="top"><div class="bar"><div class="title">💸 Money Divided<small>Split bills with your people</small></div></div></header>
+      <div class="page">
+        ${rooms.length ? `<div class="card-h" style="padding:6px 6px 8px">Your rooms</div><div class="card">${rooms.map(r => `
+          <button class="row" data-act="openRoom" data-id="${esc(r.id)}">
+            ${av(r.name)}
+            <span class="grow"><span class="main">${esc(r.name)}</span>
+              <span class="sub">${r.members.length} people · ${fmt(spentOf(r), r.cur)} spent</span></span>
+            <span class="arrow">›</span>
+          </button>`).join("")}</div>`
+        : `<div class="empty"><div class="em">👋</div><p><b>No rooms yet</b></p>
+            <p>Make a room for each group — a trip, your flat, your friend gang — and add everyone in it.</p></div>`}
+        <button class="btn primary block" data-act="newRoom">＋ New room</button>
+        <p class="info center" style="margin-top:16px">Rooms are saved on this phone only.<br>Open a room and tap the share icon to send it to friends.</p>
+      </div>`;
+  }
 
-    // expenses
-    $("expenses").innerHTML = state.expenses.length
-      ? state.expenses.map((e, i) => `
-        <li>
-          <div>
-            <div>${esc(e.desc || "Expense")}</div>
-            <div class="muted">${esc(e.payer)} paid · split between ${e.split.length === state.people.length ? "everyone" : e.split.map(esc).join(", ")}</div>
-          </div>
-          <div class="row" style="flex-wrap:nowrap">
-            <span class="amt">${fmt(e.cents)}</span>
-            <button class="x" data-del="${i}" title="Delete">✕</button>
-          </div>
-        </li>`).reverse().join("")
-      : `<li class="empty">No expenses yet.</li>`;
+  function renderRoom(room, tab) {
+    document.title = room.name + " · Money Divided";
+    const tabs = [["settle", "Settle up"], ["expenses", "Expenses"], ["people", "People"]];
+    const body = tab === "expenses" ? expensesTab(room) : tab === "people" ? peopleTab(room) : settleTab(room);
+    $("#app").innerHTML = `
+      <header class="top">
+        <div class="bar">
+          <button class="icon" data-act="home" aria-label="All rooms">${ICON.back}</button>
+          <div class="title">${esc(room.name)}<small>${room.members.length} people · ${room.expenses.length} entries</small></div>
+          <button class="icon" data-act="share" aria-label="Share room">${ICON.share}</button>
+        </div>
+        <nav class="tabs">${tabs.map(([k, l]) => `<button class="${k === tab ? "on" : ""}" data-act="tab" data-tab="${k}">${l}</button>`).join("")}</nav>
+      </header>
+      <div class="page">${body}</div>
+      ${room.members.length ? `<button class="fab" data-act="addExp">＋ Add expense</button>` : ""}`;
+  }
+  const curRoom = () => getRoom(parseHash().room);
+  const curTab = () => parseHash().tab || "settle";
+  const rerender = () => { const r = curRoom(); r ? renderRoom(r, curTab()) : renderHome(); };
 
-    // balances
-    const bal = balances();
-    $("balances").innerHTML = state.people.length
-      ? state.people.map(p => {
-          const c = bal[p];
-          const cls = c > 0 ? "pos" : c < 0 ? "neg" : "";
-          const label = c > 0 ? "gets back" : c < 0 ? "owes" : "settled";
-          return `<li><span>${esc(p)}</span><span><span class="muted">${label}</span> <span class="amt ${cls}">${fmt(Math.abs(c))}</span></span></li>`;
-        }).join("")
-      : `<li class="empty">Add people to see balances.</li>`;
+  function noPeople() {
+    return `<div class="empty"><div class="em">🧑‍🤝‍🧑</div><p><b>No one in this room yet</b></p>
+      <button class="btn primary" data-act="tab" data-tab="people">Add people</button></div>`;
+  }
 
-    // settlements
-    const s = settle(bal);
-    $("settlements").innerHTML = s.length
-      ? s.map(t => `<li class="settle"><span><b>${esc(t.from)}</b> pays <b>${esc(t.to)}</b></span><span class="amt">${fmt(t.cents)}</span></li>`).join("")
-      : `<li class="empty">${state.expenses.length ? "Everyone is settled up 🎉" : "Add expenses to see who owes whom."}</li>`;
+  function settleTab(room) {
+    if (!room.members.length) return noPeople();
+    const { bal, paid, share } = stats(room), s = settle(bal), cur = room.cur;
+    const n = room.expenses.filter(e => e.type !== "transfer").length;
+    return `
+      <div class="card hero">
+        <div><div class="label">Total spent</div><div class="big">${fmt(spentOf(room), cur)}</div></div>
+        <div style="text-align:right"><div class="label">Expenses</div><div class="big">${n}</div></div>
+      </div>
+      <div class="card">
+        <div class="card-h">Who pays whom</div>
+        ${s.length ? s.map(t => `
+          <div class="row">
+            ${av(nameOf(room, t.from))}
+            <span class="grow">
+              <span class="main">${esc(nameOf(room, t.from))} <span class="info">pays</span> ${esc(nameOf(room, t.to))}</span>
+              <button class="link sm" style="padding-left:0" data-act="markPaid" data-from="${esc(t.from)}" data-to="${esc(t.to)}" data-c="${t.c}">Mark as paid</button>
+            </span>
+            <span class="amt">${fmt(t.c, cur)}</span>
+          </div>`).join("")
+        : `<div class="empty" style="padding:22px">${room.expenses.length ? "🎉 Everyone is settled up" : "Add an expense to see who owes whom"}</div>`}
+      </div>
+      <div class="card">
+        <div class="card-h">Balances</div>
+        ${room.members.map(m => {
+          const c = bal[m.id];
+          return `<div class="row">
+            ${av(m.name)}
+            <span class="grow"><span class="main">${esc(m.name)}</span>
+              <span class="sub">Paid ${fmt(paid[m.id], cur)} · Share ${fmt(share[m.id], cur)}</span></span>
+            <span style="text-align:right">
+              <span class="amt ${c > 0 ? "pos" : c < 0 ? "neg" : ""}" style="display:block">${c ? fmt(Math.abs(c), cur) : "✓"}</span>
+              <span class="sub">${c > 0 ? "gets back" : c < 0 ? "owes" : "settled"}</span>
+            </span>
+          </div>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function expensesTab(room) {
+    if (!room.members.length) return noPeople();
+    if (!room.expenses.length) return `<div class="empty"><div class="em">🧾</div><p><b>No expenses yet</b></p><p>Tap <b>Add expense</b> below to add the first one.</p></div>`;
+    const list = [...room.expenses].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.created || 0) - (a.created || 0));
+    let html = "", last = null;
+    for (const e of list) {
+      if (e.date !== last) { if (last !== null) html += "</div>"; html += `<div class="date-h">${esc(dateLabel(e.date))}</div><div class="card">`; last = e.date; }
+      const payers = Object.keys(e.paid);
+      let title, sub;
+      if (e.type === "transfer") {
+        title = `${nameOf(room, payers[0])} paid ${nameOf(room, Object.keys(e.split)[0])}`;
+        sub = "Payment" + (e.note ? " · " + e.note : "");
+      } else {
+        title = e.desc || CATS.find(c => c[0] === e.cat)?.[1] || "Expense";
+        const who = payers.length === 1 ? nameOf(room, payers[0]) : `${nameOf(room, payers[0])} +${payers.length - 1}`;
+        const k = Object.keys(e.split).length;
+        sub = `${who} paid · ${MODES[e.mode]}${k === room.members.length ? " · everyone" : ` · ${k} ${k === 1 ? "person" : "people"}`}`;
+      }
+      html += `<button class="row" data-act="editExp" data-id="${esc(e.id)}">
+        <span class="cat">${esc(e.type === "transfer" ? "💸" : e.cat || "🧾")}</span>
+        <span class="grow"><span class="main">${esc(title)}</span><span class="sub">${esc(sub)}</span></span>
+        <span class="amt">${fmt(e.total, room.cur)}</span></button>`;
+    }
+    return html + "</div>";
+  }
+
+  function peopleTab(room) {
+    const { bal } = stats(room);
+    return `
+      <div class="card" style="padding:14px 16px">
+        <div style="display:flex;gap:8px">
+          <input id="newMember" placeholder="Add people (commas for many)" enterkeyhint="done" autocomplete="off">
+          <button class="btn primary" data-act="addMembers">Add</button>
+        </div>
+      </div>
+      ${room.members.length ? `<div class="card">
+        <div class="card-h">Members · switch = ticked in new expenses</div>
+        ${room.members.map(m => {
+          const c = bal[m.id], used = usage(room, m.id);
+          return `<div class="row">
+            ${av(m.name)}
+            <button class="grow" style="border:0;background:none;text-align:left;padding:0" data-act="renameMember" data-id="${esc(m.id)}">
+              <span class="main">${esc(m.name)} <span class="info">✎</span></span>
+              <span class="sub ${c > 0 ? "pos" : c < 0 ? "neg" : ""}">${c > 0 ? "gets back " + fmt(c, room.cur) : c < 0 ? "owes " + fmt(-c, room.cur) : "settled"}</span>
+            </button>
+            <input type="checkbox" class="switch" data-active="${esc(m.id)}" ${m.active !== false ? "checked" : ""} aria-label="Include ${esc(m.name)} in new expenses">
+            ${used
+              ? `<button class="trash off" data-act="memberInUse" data-id="${esc(m.id)}" aria-label="Can't remove">${ICON.trash}</button>`
+              : `<button class="trash hold" data-hold="delMember" data-id="${esc(m.id)}" aria-label="Hold to remove ${esc(m.name)}">${ICON.trash}</button>`}
+          </div>`;
+        }).join("")}
+      </div>
+      <p class="info" style="margin:-4px 6px 16px">Press and hold 🗑 to remove someone. People who are part of an expense can't be removed until that expense is edited or deleted.</p>`
+      : ""}
+      <div class="card" style="padding:16px">
+        <div class="card-h" style="padding:0 0 12px">Room settings</div>
+        <label class="field"><span>Room name</span><input data-room="name" value="${esc(room.name)}" maxlength="40"></label>
+        <label class="field"><span>Currency symbol</span><input data-room="cur" value="${esc(room.cur)}" maxlength="4" style="width:100px"></label>
+        <button class="btn danger block hold" data-hold="delRoom" style="--hold:2s">Press and hold to delete room</button>
+      </div>`;
+  }
+
+  // ---------- sheets ----------
+  function openSheet(html) {
+    $("#sheet").innerHTML = html;
+    $("#sheetWrap").classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+  function closeSheet() {
+    $("#sheetWrap").classList.remove("open");
+    document.body.style.overflow = "";
+    draft = draftRoom = null;
+  }
+  const head = (title, right = "") =>
+    `<div class="sheet-head"><button class="link" data-act="closeSheet">Cancel</button><b>${title}</b>${right || '<span style="width:70px"></span>'}</div>`;
+
+  function newRoomSheet() {
+    openSheet(head("New room") + `<div class="sheet-body">
+      <label class="field"><span>Room name</span><input id="nrName" placeholder="e.g. Alpha group, Goa trip" maxlength="40"></label>
+      <label class="field"><span>People</span><textarea id="nrPeople" rows="4" placeholder="Names, separated by commas or new lines"></textarea></label>
+      <label class="field"><span>Currency symbol</span><input id="nrCur" value="₹" maxlength="4" style="width:100px"></label>
+      <button class="btn primary block" data-act="createRoom">Create room</button>
+    </div>`);
+    setTimeout(() => $("#nrName")?.focus(), 50);
+  }
+
+  // ----- expense editor -----
+  function newDraft(room) {
+    const act = room.members.filter(m => m.active !== false);
+    const payer = room.members.some(m => m.id === room.lastPayer) ? room.lastPayer : (act[0] || room.members[0]).id;
+    return { type: "expense", amount: "", desc: "", cat: "🧾", date: today(), note: "", payMode: "single", payer,
+      payAmts: {}, splitMode: "equal", inc: Object.fromEntries(act.map(m => [m.id, true])), vals: {}, from: "", to: "" };
+  }
+  function draftFrom(e) {
+    const d = { id: e.id, created: e.created, type: e.type || "expense", amount: String(e.total / 100), desc: e.desc || "",
+      cat: e.cat || "🧾", date: e.date || today(), note: e.note || "", payMode: "single", payer: "", payAmts: {},
+      splitMode: e.mode, inc: {}, vals: {}, from: "", to: "" };
+    const payers = Object.keys(e.paid);
+    if (d.type === "transfer") { d.from = payers[0]; d.to = Object.keys(e.split)[0]; return d; }
+    if (payers.length === 1) d.payer = payers[0];
+    else { d.payMode = "multi"; for (const k of payers) d.payAmts[k] = String(e.paid[k] / 100); }
+    for (const [k, v] of Object.entries(e.split)) {
+      if (e.mode === "equal") d.inc[k] = true;
+      else d.vals[k] = String(e.mode === "exact" ? v / 100 : v);
+    }
+    return d;
+  }
+  function evalDraft(d, room) {
+    const total = toCents(d.amount), cur = room.cur, ids = room.members.map(m => m.id);
+    const r = { total, err: "", paid: {}, split: {}, owed: {}, payInfo: null, splitInfo: null };
+    const fail = m => { if (!r.err) r.err = m; };
+    if (!total) fail("Enter the amount");
+    if (d.type === "transfer") {
+      if (!d.from || !d.to) fail("Pick who gave and who received the money");
+      else if (d.from === d.to) fail("Pick two different people");
+      r.mode = "exact"; r.paid = { [d.from]: total }; r.split = { [d.to]: total }; r.owed = { ...r.split };
+      return r;
+    }
+    if (d.payMode === "single") {
+      if (!d.payer) fail("Pick who paid");
+      r.paid = { [d.payer]: total };
+    } else {
+      for (const id of ids) { const c = toCents(d.payAmts[id]); if (c) r.paid[id] = c; }
+      const sum = Object.values(r.paid).reduce((a, b) => a + b, 0), left = total - sum;
+      r.payInfo = [!left && sum, left ? `Paid ${fmt(sum, cur)} of ${fmt(total, cur)} · ${left > 0 ? fmt(left, cur) + " missing" : fmt(-left, cur) + " too much"}` : `✓ Paid amounts add up to ${fmt(total, cur)}`];
+      if (!sum) fail("Enter how much each person paid");
+      else if (left) fail("The paid amounts must add up to the total");
+    }
+    r.mode = d.splitMode;
+    if (d.splitMode === "equal") {
+      for (const id of ids) if (d.inc[id]) r.split[id] = 1;
+      const k = Object.keys(r.split).length;
+      if (!k) fail("Tick at least one person to split between");
+      r.owed = distribute(total, r.split);
+      r.splitInfo = [true, k ? `${k} ${k === 1 ? "person" : "people"} · about ${fmt(Math.round(total / k), cur)} each` : "No one ticked"];
+    } else if (d.splitMode === "exact") {
+      for (const id of ids) { const c = toCents(d.vals[id]); if (c) r.split[id] = c; }
+      const sum = Object.values(r.split).reduce((a, b) => a + b, 0), left = total - sum;
+      r.owed = { ...r.split };
+      r.splitInfo = [!left && sum, left ? `${fmt(sum, cur)} of ${fmt(total, cur)} assigned · ${left > 0 ? fmt(left, cur) + " left" : fmt(-left, cur) + " too much"}` : `✓ Adds up to ${fmt(total, cur)}`];
+      if (!sum) fail("Enter each person's amount");
+      else if (left) fail("The amounts must add up to the total");
+    } else {
+      for (const id of ids) { const v = num(d.vals[id]); if (v) r.split[id] = v; }
+      const sum = Object.values(r.split).reduce((a, b) => a + b, 0);
+      r.owed = distribute(total, r.split);
+      if (d.splitMode === "shares") {
+        r.splitInfo = [sum > 0, `${+sum.toFixed(2)} shares in total`];
+        if (!sum) fail("Give at least one person a share");
+      } else {
+        const ok = Math.abs(sum - 100) < 0.005;
+        r.splitInfo = [ok, ok ? "✓ Adds up to 100%" : `${+sum.toFixed(2)}% of 100% · ${+(100 - sum).toFixed(2)}% left`];
+        if (!ok) fail("Percentages must add up to 100%");
+      }
+    }
+    return r;
+  }
+
+  function personChip(act, m, on) {
+    return `<button class="chip ${on ? "on" : ""}" data-act="${act}" data-id="${esc(m.id)}">${av(m.name, "sm")} ${esc(m.name)}</button>`;
+  }
+  const seg = (act, opts, val) => `<div class="tabs seg">${opts.map(([v, l]) => `<button class="${v === val ? "on" : ""}" data-act="${act}" data-v="${v}">${l}</button>`).join("")}</div>`;
+
+  function expSheetHtml() {
+    const d = draft, room = draftRoom, ms = room.members, isT = d.type === "transfer";
+    let h = head(`${d.id ? "Edit" : "New"} ${isT ? "payment" : "expense"}`, `<button class="link strong" data-act="saveExp">Save</button>`) +
+      `<div class="sheet-body" id="sb">` +
+      seg("setType", [["expense", "🧾 Expense"], ["transfer", "💸 Payment"]], d.type) +
+      `<div class="amt-wrap"><span>${esc(room.cur)}</span><input class="big" data-f="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" value="${esc(d.amount)}" aria-label="Amount"></div>`;
+    if (isT) {
+      h += `<div class="field"><span>Who gave the money?</span><div class="chips">${ms.map(m => personChip("pickFrom", m, d.from === m.id)).join("")}</div></div>
+        <div class="field"><span>Who received it?</span><div class="chips">${ms.map(m => personChip("pickTo", m, d.to === m.id)).join("")}</div></div>`;
+    } else {
+      h += `<label class="field"><span>What was it for?</span><input data-f="desc" placeholder="e.g. Dinner, cab to airport" maxlength="80" value="${esc(d.desc)}"></label>
+        <div class="field"><span>Category</span><div class="chips scroll">${CATS.map(([em, l]) =>
+          `<button class="chip txt ${d.cat === em ? "on" : ""}" data-act="pickCat" data-v="${em}">${em} ${l}</button>`).join("")}</div></div>
+        <div class="field"><span>Paid by</span>
+          ${seg("setPayMode", [["single", "One person"], ["multi", "Several people"]], d.payMode)}
+          ${d.payMode === "single"
+            ? `<div class="chips">${ms.map(m => personChip("pickPayer", m, d.payer === m.id)).join("")}</div>`
+            : ms.map(m => `<label class="split-row">${av(m.name, "sm")}<span class="grow">${esc(m.name)}</span>
+                <input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" data-pay="${esc(m.id)}" value="${esc(d.payAmts[m.id] || "")}"></label>`).join("") +
+              `<div class="status" id="payInfo"></div>`}
+        </div>
+        <div class="field"><span>Split</span>
+          ${seg("setSplitMode", [["equal", "Equally"], ["exact", "Amounts"], ["shares", "Shares"], ["percent", "%"]], d.splitMode)}
+          <div class="split-tools"><span class="info">${{ equal: "Tick who's included", exact: "Type what each person owes", shares: "e.g. 2 = double share, 0 = not included", percent: "Type each person's %" }[d.splitMode]}</span>
+            ${d.splitMode === "equal" ? `<span style="white-space:nowrap"><button class="link sm" data-act="selAll">All</button><button class="link sm" data-act="selNone">None</button></span>` : ""}</div>
+          ${ms.map(m => `<label class="split-row">
+              ${d.splitMode === "equal" ? `<input type="checkbox" data-inc="${esc(m.id)}" ${d.inc[m.id] ? "checked" : ""}>` : ""}
+              ${av(m.name, "sm")}<span class="grow">${esc(m.name)}</span>
+              ${d.splitMode === "equal" ? "" : `<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" data-val="${esc(m.id)}" value="${esc(d.vals[m.id] ?? "")}">`}
+              <span class="share" data-share="${esc(m.id)}"></span></label>`).join("")}
+          <div class="status" id="splitInfo"></div>
+        </div>`;
+    }
+    h += `<label class="field"><span>Date</span><input type="date" data-f="date" value="${esc(d.date)}"></label>
+      <label class="field"><span>Note (optional)</span><input data-f="note" maxlength="120" value="${esc(d.note)}"></label>
+      <div class="err" id="err"></div>
+      <button class="btn primary block" data-act="saveExp">Save</button>
+      ${d.id ? `<button class="btn danger block hold" data-hold="delExp">Press and hold to delete</button>` : ""}
+    </div>`;
+    return h;
+  }
+  function showExpSheet(keepScroll) {
+    const sc = keepScroll ? $("#sb")?.scrollTop || 0 : 0;
+    openSheet(expSheetHtml());
+    $("#sb").scrollTop = sc;
+    updatePreview();
+  }
+  function updatePreview() {
+    if (!draft) return;
+    const r = evalDraft(draft, draftRoom), cur = draftRoom.cur;
+    document.querySelectorAll("[data-share]").forEach(el => { const c = r.owed[el.dataset.share]; el.textContent = c ? fmt(c, cur) : ""; });
+    for (const [id, info] of [["payInfo", r.payInfo], ["splitInfo", r.splitInfo]]) {
+      const el = document.getElementById(id);
+      if (el && info) { el.textContent = r.total ? info[1] : ""; el.className = "status " + (info[0] ? "ok" : "bad"); }
+    }
+    if ($("#err")) $("#err").textContent = draft.tried ? r.err : "";
+  }
+  function onDraftInput(e) {
+    if (!draft) return;
+    const t = e.target, ds = t.dataset;
+    if (ds.f) draft[ds.f] = t.value;
+    else if (ds.pay) draft.payAmts[ds.pay] = t.value;
+    else if (ds.val) draft.vals[ds.val] = t.value;
+    else if (ds.inc) draft.inc[ds.inc] = t.checked;
+    else return;
+    updatePreview();
+  }
+  $("#sheet").addEventListener("input", onDraftInput);
+  $("#sheet").addEventListener("change", onDraftInput);
+
+  // ---------- importing a shared room ----------
+  async function importShared(code) {
+    let room;
+    try { room = await decodeRoom(code); } catch (e) { room = null; }
+    if (!validRoom(room)) return toast("This share link looks broken");
+    pendingImport = room;
+    const mine = getRoom(room.id);
+    openSheet(head("Shared room") + `<div class="sheet-body center">
+      <div style="display:flex;justify-content:center">${av(room.name, "lg")}</div>
+      <h2 style="margin:10px 0 2px">${esc(room.name)}</h2>
+      <div class="info">${room.members.length} people · ${room.expenses.length} entries · ${fmt(spentOf(room), room.cur)} spent</div>
+      <div class="member-chips">${room.members.map(m => `<span class="chip">${av(m.name, "sm")} ${esc(m.name)}</span>`).join("")}</div>
+      ${mine
+        ? `<p class="info">You already have this room on this phone. Replace your copy with this shared version?</p>
+           <button class="btn primary block" data-act="importReplace">Replace my copy</button>
+           <button class="btn block" data-act="importCopy">Keep both</button>`
+        : `<button class="btn primary block" data-act="importReplace">Save room to this phone</button>`}
+    </div>`);
+  }
+
+  // ---------- feedback ----------
+  let toastTimer;
+  function toast(msg, undo) {
+    const t = $("#toast");
+    t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button id="undoBtn">Undo</button>' : ""}`;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), undo ? 7000 : 2400);
+    if (undo) $("#undoBtn").onclick = () => { undo(); t.classList.remove("show"); };
+  }
+  function undoable(msg, fn) {
+    const snap = JSON.stringify(db);
+    fn(); save();
+    toast(msg, () => { db = JSON.parse(snap); save(); route(); toast("Restored"); });
   }
 
   // ---------- actions ----------
-  function toast(msg) {
-    const t = $("toast"); t.textContent = msg; t.classList.add("show");
-    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1800);
-  }
+  const actions = {
+    openRoom: t => openRoom(t.dataset.id),
+    home: () => { if (history.state?.fromHome) history.back(); else { history.replaceState(null, "", location.pathname + location.search); route(); } },
+    tab: t => { const r = curRoom(); history.replaceState(history.state, "", `#/r/${r.id}/${t.dataset.tab}`); renderRoom(r, t.dataset.tab); window.scrollTo(0, 0); },
+    async share() {
+      const room = curRoom();
+      const url = location.href.split("#")[0] + "#share=" + await encodeRoom(room);
+      if (navigator.share) {
+        try { await navigator.share({ title: room.name, text: `"${room.name}" on Money Divided`, url }); return; }
+        catch (e) { if (e.name === "AbortError") return; }
+      }
+      try { await navigator.clipboard.writeText(url); toast("Link copied — send it to your friends"); }
+      catch (e) { prompt("Copy this link:", url); }
+    },
+    newRoom: newRoomSheet,
+    createRoom() {
+      const name = $("#nrName").value.trim();
+      if (!name) { $("#nrName").focus(); return toast("Give the room a name"); }
+      const names = [];
+      for (const n of parseNames($("#nrPeople").value)) if (!names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n);
+      const room = makeRoom(name, names, $("#nrCur").value.trim());
+      db.rooms.push(room); save(); closeSheet();
+      openRoom(room.id, names.length ? "settle" : "people");
+    },
+    closeSheet,
+    addExp() { draftRoom = curRoom(); draft = newDraft(draftRoom); showExpSheet(); },
+    editExp(t) {
+      const room = curRoom(), e = room.expenses.find(x => x.id === t.dataset.id);
+      if (!e) return;
+      const d = draftFrom(e); draftRoom = room; draft = d; showExpSheet();
+    },
+    setType(t) {
+      draft.type = t.dataset.v;
+      if (draft.type === "transfer" && !draft.from) draft.from = draft.payer;
+      showExpSheet(true);
+    },
+    setPayMode(t) {
+      draft.payMode = t.dataset.v;
+      if (draft.payMode === "multi" && !Object.values(draft.payAmts).some(Boolean) && draft.payer && draft.amount) draft.payAmts = { [draft.payer]: draft.amount };
+      showExpSheet(true);
+    },
+    setSplitMode(t) {
+      const m = t.dataset.v, prev = draft.splitMode;
+      if (m === prev) return;
+      const included = draftRoom.members.filter(x => prev === "equal" ? draft.inc[x.id] : num(draft.vals[x.id]) > 0).map(x => x.id);
+      draft.splitMode = m; draft.vals = {};
+      if (m === "equal") draft.inc = Object.fromEntries(included.map(id => [id, true]));
+      else if (m === "shares") for (const id of included) draft.vals[id] = "1";
+      else if (included.length) {
+        const parts = distribute(m === "percent" ? 10000 : toCents(draft.amount), Object.fromEntries(included.map(id => [id, 1])));
+        if (m === "percent" || toCents(draft.amount)) for (const id of included) draft.vals[id] = String(parts[id] / 100);
+      }
+      showExpSheet(true);
+    },
+    pickPayer(t) { draft.payer = t.dataset.id; showExpSheet(true); },
+    pickFrom(t) { draft.from = t.dataset.id; showExpSheet(true); },
+    pickTo(t) { draft.to = t.dataset.id; showExpSheet(true); },
+    pickCat(t) { draft.cat = t.dataset.v; showExpSheet(true); },
+    selAll() { for (const m of draftRoom.members) draft.inc[m.id] = true; showExpSheet(true); },
+    selNone() { draft.inc = {}; showExpSheet(true); },
+    saveExp() {
+      const d = draft, room = draftRoom, r = evalDraft(d, room);
+      if (r.err) { d.tried = true; updatePreview(); $("#err").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+      const e = { id: d.id || uid(), type: d.type, desc: d.type === "transfer" ? "" : d.desc.trim(), cat: d.type === "transfer" ? "💸" : d.cat,
+        date: d.date || today(), note: d.note.trim(), total: r.total, paid: r.paid, mode: r.mode, split: r.split, created: d.created || Date.now() };
+      const i = room.expenses.findIndex(x => x.id === e.id);
+      if (i >= 0) room.expenses[i] = e; else room.expenses.push(e);
+      if (d.type === "expense" && d.payMode === "single") room.lastPayer = d.payer;
+      touch(room); closeSheet(); rerender();
+      toast(i >= 0 ? "Saved" : d.type === "transfer" ? "Payment added" : "Expense added");
+    },
+    markPaid(t) {
+      const room = curRoom(), { from, to, c } = t.dataset, f = nameOf(room, from), tn = nameOf(room, to);
+      openSheet(head("Record payment") + `<div class="sheet-body center">
+        <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin:8px 0 14px">${av(f, "lg")}<span style="font-size:1.6rem">→</span>${av(tn, "lg")}</div>
+        <p style="font-size:1.1rem;margin:0 0 6px"><b>${esc(f)}</b> paid <b>${esc(tn)}</b></p>
+        <p class="big amt" style="font-size:1.8rem;margin:0 0 12px">${fmt(+c, room.cur)}</p>
+        <p class="info">This adds a payment to the list, so their balances go to zero. You can edit or delete it later.</p>
+        <button class="btn primary block" data-act="confirmPaid" data-from="${esc(from)}" data-to="${esc(to)}" data-c="${+c}">Yes, record it</button>
+      </div>`);
+    },
+    confirmPaid(t) {
+      const room = curRoom(), { from, to } = t.dataset, c = +t.dataset.c;
+      room.expenses.push({ id: uid(), type: "transfer", desc: "", cat: "💸", date: today(), note: "Settle up", total: c,
+        paid: { [from]: c }, mode: "exact", split: { [to]: c }, created: Date.now() });
+      touch(room); closeSheet(); rerender(); toast("Payment recorded");
+    },
+    addMembers() {
+      const room = curRoom(), input = $("#newMember");
+      let added = 0;
+      for (const n of parseNames(input.value)) {
+        if (room.members.some(m => m.name.toLowerCase() === n.toLowerCase())) continue;
+        room.members.push({ id: uid(), name: n, active: true }); added++;
+      }
+      if (!input.value.trim()) { input.focus(); return; }
+      if (!added) return toast("Already in this room");
+      touch(room); rerender(); toast(added === 1 ? "Added" : `Added ${added} people`);
+      $("#newMember")?.focus();
+    },
+    renameMember(t) {
+      const room = curRoom(), m = room.members.find(x => x.id === t.dataset.id);
+      openSheet(head("Rename", `<button class="link strong" data-act="saveRename" data-id="${esc(m.id)}">Save</button>`) + `<div class="sheet-body">
+        <label class="field"><span>Name</span><input id="rnName" value="${esc(m.name)}" maxlength="30"></label>
+        <button class="btn primary block" data-act="saveRename" data-id="${esc(m.id)}">Save</button></div>`);
+      setTimeout(() => $("#rnName")?.select(), 50);
+    },
+    saveRename(t) {
+      const room = curRoom(), m = room.members.find(x => x.id === t.dataset.id), name = $("#rnName").value.trim().slice(0, 30);
+      if (!name) return toast("Name can't be empty");
+      if (room.members.some(x => x !== m && x.name.toLowerCase() === name.toLowerCase())) return toast("Someone already has that name");
+      m.name = name; touch(room); closeSheet(); rerender();
+    },
+    importReplace() {
+      const room = pendingImport; if (!room) return;
+      const i = db.rooms.findIndex(r => r.id === room.id);
+      if (i >= 0) { room.lastPayer = db.rooms[i].lastPayer; db.rooms[i] = room; } else db.rooms.push(room);
+      pendingImport = null; save(); openRoom(room.id);
+      toast("Room saved on this phone");
+    },
+    importCopy() {
+      const room = pendingImport; if (!room) return;
+      room.id = uid(); room.name = (room.name + " (shared)").slice(0, 40);
+      db.rooms.push(room); pendingImport = null; save(); openRoom(room.id);
+      toast("Saved as a separate room");
+    },
+    memberInUse(t) {
+      const room = curRoom(), id = t.dataset.id;
+      toast(`${nameOf(room, id)} is in ${usage(room, id)} expense(s) — edit or delete those first`);
+    },
+  };
+  const holdActions = {
+    delExp() {
+      const room = draftRoom, id = draft.id;
+      undoable("Expense deleted", () => { room.expenses = room.expenses.filter(e => e.id !== id); room.updated = Date.now(); });
+      closeSheet(); rerender();
+    },
+    delMember(t) {
+      const room = curRoom(), id = t.dataset.id, name = nameOf(room, id);
+      if (usage(room, id)) return actions.memberInUse(t);
+      undoable(`${name} removed`, () => { room.members = room.members.filter(m => m.id !== id); room.updated = Date.now(); });
+      rerender();
+    },
+    delRoom() {
+      const room = curRoom();
+      undoable(`"${room.name}" deleted`, () => { db.rooms = db.rooms.filter(r => r !== room); });
+      history.replaceState(null, "", location.pathname + location.search);
+      route();
+    },
+  };
 
-  function addPeople() {
-    const names = $("personName").value.split(",").map(s => s.trim()).filter(Boolean);
-    let added = 0;
-    for (const n of names) {
-      if (state.people.some(p => p.toLowerCase() === n.toLowerCase())) continue;
-      state.people.push(n); added++;
+  document.addEventListener("click", e => {
+    const h = e.target.closest("[data-hold]");
+    if (h) { if (!holdFired) toast("Press and hold to confirm"); holdFired = false; return; }
+    const t = e.target.closest("[data-act]");
+    if (t && actions[t.dataset.act]) { e.preventDefault(); actions[t.dataset.act](t, e); }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter") return;
+    if (e.target.id === "newMember") actions.addMembers();
+    else if (e.target.id === "rnName") $("[data-act=saveRename]")?.click();
+    else if (e.target.id === "nrName") $("#nrPeople")?.focus();
+  });
+  document.addEventListener("change", e => {
+    const t = e.target, room = curRoom();
+    if (!room) return;
+    if (t.dataset.active) {
+      const m = room.members.find(x => x.id === t.dataset.active);
+      if (m) { m.active = t.checked; touch(room); }
+    } else if (t.dataset.room) {
+      const v = t.value.trim();
+      if (t.dataset.room === "name" && !v) { t.value = room.name; return; }
+      room[t.dataset.room] = v; touch(room); rerender();
     }
-    $("personName").value = "";
-    if (added) { save(); render(); }
-    else if (names.length) toast("Already in the list");
-  }
-
-  $("addPerson").onclick = addPeople;
-  $("personName").onkeydown = e => { if (e.key === "Enter") addPeople(); };
-
-  $("people").onclick = e => {
-    const name = e.target.dataset.remove;
-    if (name == null) return;
-    const used = state.expenses.filter(x => x.payer === name || x.split.includes(name)).length;
-    if (used) {
-      if (!confirm(`${name} is part of ${used} expense(s). Removing them will also delete those expenses. Continue?`)) return;
-      state.expenses = state.expenses.filter(x => x.payer !== name && !x.split.includes(name));
-    }
-    state.people = state.people.filter(p => p !== name);
-    save(); render();
-  };
-
-  $("selAll").onclick = () => document.querySelectorAll("#expSplit input").forEach(i => i.checked = true);
-  $("selNone").onclick = () => document.querySelectorAll("#expSplit input").forEach(i => i.checked = false);
-
-  $("addExpense").onclick = () => {
-    const cents = toCents($("expAmt").value);
-    const payer = $("expPayer").value;
-    const split = [...document.querySelectorAll("#expSplit input:checked")].map(i => i.value);
-    const err = !state.people.length ? "Add some people first."
-      : !(cents > 0) ? "Enter an amount greater than 0."
-      : !split.length ? "Pick at least one person to split between."
-      : "";
-    $("expErr").textContent = err;
-    if (err) return;
-    state.expenses.push({ desc: $("expDesc").value.trim(), payer, cents, split });
-    $("expDesc").value = ""; $("expAmt").value = "";
-    save(); render();
-    toast("Expense added");
-  };
-
-  $("expenses").onclick = e => {
-    const i = e.target.dataset.del;
-    if (i == null) return;
-    state.expenses.splice(Number(i), 1);
-    save(); render();
-  };
-
-  $("shareLink").onclick = async () => {
-    const url = shareUrl();
-    try { await navigator.clipboard.writeText(url); toast("Link copied"); }
-    catch (e) { prompt("Copy this link:", url); }
-  };
-  $("clearExp").onclick = () => {
-    if (!state.expenses.length || !confirm("Delete all expenses? People are kept.")) return;
-    state.expenses = []; save(); render();
-  };
-  $("clearAll").onclick = () => {
-    if (!confirm("Delete all people and expenses?")) return;
-    state = { people: [], expenses: [] }; save(); render();
-  };
+  });
+  // press-and-hold: a progress bar fills the button; let go early and nothing happens
+  document.addEventListener("pointerdown", e => {
+    const b = e.target.closest("[data-hold]");
+    holdFired = false;
+    if (!b || e.button > 0) return;
+    const ms = parseFloat(getComputedStyle(b).getPropertyValue("--hold")) * 1000 || 1200;
+    b.classList.add("holding");
+    const timer = setTimeout(() => {
+      done(); holdFired = true;
+      navigator.vibrate?.(40);
+      holdActions[b.dataset.hold]?.(b);
+    }, ms);
+    const done = () => {
+      clearTimeout(timer); b.classList.remove("holding");
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.removeEventListener(ev, done));
+    };
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, done));
+  });
+  document.addEventListener("contextmenu", e => { if (e.target.closest(".hold")) e.preventDefault(); });
 
   load();
-  render();
+  route();
 })();
 </script>
 </body>

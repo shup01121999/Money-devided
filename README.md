@@ -1,10 +1,12 @@
 # Money Divided
 
-A single-page bill splitter. Add people, add who paid for what and who it was split between,
-and it shows the fewest payments needed to settle everyone up.
+A phone-first bill splitter. Make rooms (one per group or trip), add people, add expenses,
+and it shows the fewest payments needed to settle up.
 
-- No names or amounts are stored in this repository. Everything is saved in your browser (localStorage).
-- **Copy share link** puts the data inside the link after the `#`, which browsers never send to a server.
+- **Expenses:** one or several payers; split equally, by exact amounts, by shares, or by %; categories, dates, notes.
+- **Payments:** record "A paid B" (or tap *Mark as paid*) to settle debts.
+- **Safe deletes:** deleting needs a press-and-hold, and every delete can be undone.
+- **Privacy:** no names or amounts are stored in this repository. Rooms live in your browser's storage.
+  The share button puts the room inside the link after the `#`, which browsers never send to a server.
 
-## Hosting on GitHub Pages
-Settings → Pages → Source: "Deploy from a branch" → pick the branch and `/ (root)` → Save.
+Hosted with GitHub Pages: Settings → Pages → Deploy from a branch.
